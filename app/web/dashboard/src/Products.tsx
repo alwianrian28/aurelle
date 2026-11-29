@@ -133,7 +133,7 @@ export default function Products({ products, loaded, setCatalog, route, go }: {
                     <td><Pill tone={stock.tone}>{stock.label}</Pill></td>
                     <td><Toggle id={`active-${p.id}`} checked={p.active} label={`${p.name.en} visible in store`} onChange={(next) => void setActive([p.id], next)} /></td>
                     <td className="end">
-                      <span className="row-actions">
+                      <span className="icon-actions">
                         <button type="button" className="icon-btn" id={`edit-${p.id}`} aria-label={`Edit ${p.name.en}`} title="Edit" onClick={() => go({ view: 'products', id: p.id })}><Icon name="edit" /></button>
                         <button type="button" className="icon-btn icon-btn--danger" id={`delete-${p.id}`} aria-label={`Delete ${p.name.en}`} title="Delete" onClick={() => void remove(p)}><Icon name="trash" /></button>
                       </span>
