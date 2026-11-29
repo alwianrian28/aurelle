@@ -31,6 +31,11 @@ def test_database(monkeypatch):
     # No test reaches the geocoder or the router: a test that needs them puts its own answers here.
     monkeypatch.setattr("app.tracking_map._fetch", _no_network)
     monkeypatch.setattr("app.tracking_map.time.sleep", lambda seconds: None)
+    # No test sends real email: Resend is off unless a test sets a key and its own `_post`.
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    monkeypatch.setattr("app.mailer._post", lambda payload, key: _no_network("Resend", payload))
+    for name in ("MAIL_FROM", "MAIL_REPLY_TO"):
+        monkeypatch.delenv(name, raising=False)
     for name in ("BITESHIP_ORIGIN_LAT", "BITESHIP_ORIGIN_LNG", "NOMINATIM_URL", "OSRM_URL", "MAP_CONTACT", "GEO_RETRY_DAYS", "BITESHIP_TRACKING_CACHE_SECONDS"):
         monkeypatch.delenv(name, raising=False)
     admin = psycopg.connect(f"{LOCAL}/postgres", autocommit=True)

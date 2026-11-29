@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from . import mailer
 from .config import google_client_id, is_prod, shop_origin
 from .db import Database, IntegrityError, Row, get_db
 from .security import Limiter, hash_password, hash_token, new_token, password_too_long, verify_password
@@ -129,9 +130,12 @@ def _inspect(db: Database, kind: str, token: str) -> tuple[str, str | None]:
     return "ok", row["user_id"]
 
 
-def _deliver(kind: str, email: str, token: str) -> dict:
-    """No email provider is connected yet (PRD §9): the link goes to the server log and,
-    outside production only, is echoed to the client so the flow can be completed."""
+def _deliver(kind: str, email: str, token: str, locale: str = "en") -> dict:
+    """Email the link through Resend. Without a Resend key the link goes to the server log
+    and, outside production only, is echoed to the client so the flow can be completed."""
+    if mailer.enabled():
+        mailer.send_account_link(kind, email, token, locale)
+        return {}
     if is_prod():
         return {}
     page = "verify-email" if kind == "verify" else "reset-password"
@@ -203,7 +207,7 @@ def register(body: RegisterIn, db: Db, response: Response):
     except IntegrityError:  # the same email registered a moment ago
         raise HTTPException(409, "email_in_use") from None
     _start_session(db, response, user_id, keep=False)
-    return {"user": public_user(_user_by_id(db, user_id)), **_deliver("verify", email, _issue_token(db, "verify", user_id))}
+    return {"user": public_user(_user_by_id(db, user_id)), **_deliver("verify", email, _issue_token(db, "verify", user_id), _user_by_id(db, user_id)["preferred_locale"])}
 
 
 @router.post("/login")
@@ -389,7 +393,7 @@ def resend_verification(user: User, db: Db):
     wait = _cooldown(f"verify|{user['id']}")
     if wait:
         raise HTTPException(429, {"error": "cooldown", "retryAfterMs": int(wait * 1000)})
-    return {"ok": True, **_deliver("verify", user["email"], _issue_token(db, "verify", user["id"]))}
+    return {"ok": True, **_deliver("verify", user["email"], _issue_token(db, "verify", user["id"]), user["preferred_locale"])}
 
 
 @router.post("/verify")
@@ -409,10 +413,10 @@ def forgot_password(body: EmailIn, db: Db):
     email = body.email.strip().lower()
     if not EMAIL_RE.match(email):
         raise HTTPException(400, "invalid_input")
-    user = db.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+    user = db.execute("SELECT id, preferred_locale FROM users WHERE email = ?", (email,)).fetchone()
     extra: dict = {}
     if user and not _cooldown(f"reset|{user['id']}"):
-        extra = _deliver("reset", email, _issue_token(db, "reset", user["id"]))
+        extra = _deliver("reset", email, _issue_token(db, "reset", user["id"]), user["preferred_locale"])
     # Identical status for known and unknown emails (AC-01-06).
     return {"ok": True, **extra}
 

@@ -17,7 +17,9 @@ export const ago = (iso: string) => {
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Product photos are served by the shop, not by the dashboard. */
-const SHOP_URL: string = import.meta.env.VITE_SHOP_URL ?? 'http://localhost:5173/store';
+// The live shop, from every build of the dashboard (local or deployed). VITE_SHOP_URL
+// overrides it, e.g. VITE_SHOP_URL=http://localhost:5173/store to work against a local shop.
+const SHOP_URL: string = import.meta.env.VITE_SHOP_URL ?? 'https://byaurelle.vercel.app/store';
 export const shopUrl = SHOP_URL;
 /** Uploads (/api/media/…) come from the API this dashboard already talks to; the rest is the shop's. */
 export const media = (src: string) => (/^https?:/.test(src) || src.startsWith('/api/') ? src : new URL(src, SHOP_URL).href);

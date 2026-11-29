@@ -27,6 +27,22 @@ def shop_origin() -> str:
     return app_origins()[0]
 
 
+def resend_api_key() -> str | None:
+    """Resend API key (resend.com > API Keys). Secret. Unset means no email is sent."""
+    return os.environ.get("RESEND_API_KEY", "").strip() or None
+
+
+def mail_from() -> str:
+    """Sender shown on emails. Resend only accepts an address on a domain verified in its
+    dashboard; the default is Resend's test sender, which delivers to the account owner only."""
+    return os.environ.get("MAIL_FROM", "").strip() or "Aurelle <onboarding@resend.dev>"
+
+
+def mail_reply_to() -> str | None:
+    """Where a customer's reply goes (the store's inbox). Optional."""
+    return os.environ.get("MAIL_REPLY_TO", "").strip() or None
+
+
 def google_client_id() -> str | None:
     """OAuth client ID for "Continue with Google" (Google Cloud Console > Credentials > Web
     application). Not a secret. Unset means Google sign-in is switched off."""

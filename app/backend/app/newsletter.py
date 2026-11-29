@@ -1,7 +1,7 @@
 """Newsletter (F-06): the storefront's sign-up form, and the list the store's staff read.
 
-There is no confirmation email (the backend sends none yet), so a sign-up counts from the
-moment the form is sent with its consent box ticked. What was agreed to, and when, is kept
+A sign-up counts from the moment the form is sent with its consent box ticked; a welcome
+email follows when Resend is configured (mailer.py). What was agreed to, and when, is kept
 with the address.
 """
 from datetime import datetime, timezone
@@ -10,6 +10,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from . import mailer
 from .auth import EMAIL_RE, Admin, Db
 from .security import Limiter
 
@@ -43,12 +44,17 @@ def subscribe(body: SubscribeIn, request: Request, db: Db):
         raise HTTPException(400, "consent_required")
     # Someone who left and comes back is subscribed again, under the consent given now. Someone
     # already on the list keeps the consent and the date of their first sign-up.
-    db.execute(
+    added = db.execute(
         "INSERT INTO newsletter_subscribers (email, locale, source, consent_version, subscribed_at) VALUES (?, ?, ?, ?, ?) "
         "ON CONFLICT (email) DO UPDATE SET locale = EXCLUDED.locale, source = EXCLUDED.source, consent_version = EXCLUDED.consent_version, "
         "subscribed_at = EXCLUDED.subscribed_at, unsubscribed_at = NULL WHERE newsletter_subscribers.unsubscribed_at IS NOT NULL",
         (email, body.locale, body.source, body.consentVersion, datetime.now(timezone.utc)),
-    )
+    ).rowcount
+    # One welcome per sign-up: an address already on the list is not written to again, so the
+    # form cannot be used to send someone email over and over.
+    if added:
+        db.commit()  # the sign-up is kept even if the email cannot be sent
+        mailer.send_newsletter_welcome(email, body.locale)
     return {"status": "subscribed"}
 
 
