@@ -239,6 +239,14 @@ export const ja = {
     verifyBody: '{{email}}に認証用リンクをお送りしました。ご購入手続きとお支払いの前に、メール認証が必要です。',
   },
   address: {
+    pin: '正確な場所をピンで指定（任意）',
+    pinHint: 'Grab などの即日・即時配送に必要です。地図をタップしてピンを置き、ドラッグして調整してください。',
+    pinMap: '配送先を指定する地図',
+    pinUseMine: '現在地を使用',
+    pinRemove: 'ピンを削除',
+    pinDenied: '現在地を取得できませんでした。地図をタップしてピンを置いてください。',
+    pinSet: '場所を指定しました',
+    pinUnset: 'ピンは未設定です',
     title: 'アドレス帳',
     add: '住所を追加',
     edit: '住所を編集',
@@ -416,6 +424,7 @@ export const ja = {
     },
   },
   checkout: {
+    pinHint: '即日・即時配送をご希望ですか？この住所に地図のピンを追加してください。',
     backToBag: 'バッグに戻る',
     secure: '安全なご購入手続き',
     contact: 'ご連絡先',

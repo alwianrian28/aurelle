@@ -237,6 +237,14 @@ export const id = {
     verifyBody: 'Kami telah mengirim tautan verifikasi ke {{email}}. Verifikasi diperlukan sebelum checkout dan pembayaran.',
   },
   address: {
+    pin: 'Tandai lokasi persis Anda (opsional)',
+    pinHint: 'Diperlukan untuk kurir instan dan same-day seperti Grab. Ketuk peta untuk meletakkan pin, lalu geser untuk menyesuaikan.',
+    pinMap: 'Peta untuk menandai titik pengiriman',
+    pinUseMine: 'Gunakan lokasi saya saat ini',
+    pinRemove: 'Hapus pin',
+    pinDenied: 'Lokasi Anda tidak dapat dibaca. Ketuk peta untuk meletakkan pin.',
+    pinSet: 'Lokasi sudah ditandai',
+    pinUnset: 'Belum ada pin',
     title: 'Buku Alamat',
     add: 'Tambah Alamat',
     edit: 'Ubah Alamat',
@@ -414,6 +422,7 @@ export const id = {
     },
   },
   checkout: {
+    pinHint: 'Ingin pengiriman instan atau same-day? Tambahkan pin peta pada alamat ini.',
     backToBag: 'Kembali ke tas',
     secure: 'Checkout aman',
     contact: 'Kontak',

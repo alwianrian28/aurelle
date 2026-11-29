@@ -96,6 +96,9 @@ export interface Address {
   postalCode: string;
   line1: string;
   line2?: string;
+  /** Map pin of the exact spot (optional). Instant couriers are only offered with it. */
+  latitude?: number;
+  longitude?: number;
   isDefault: boolean;
 }
 

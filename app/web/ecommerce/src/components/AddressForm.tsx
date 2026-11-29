@@ -5,6 +5,7 @@ import { COUNTRIES, getCountry } from '../utils/countries';
 import { useLocale } from '../hooks/useLocale';
 import CountryPicker from './CountryPicker';
 import Required from './Required';
+import LocationPicker from './LocationPicker';
 import { countryName, dialChoices } from '../utils/countryChoices';
 import { validateAddress, type AddressDraft, type AddressErrors } from '../utils/address';
 import { loadIdRegions, type IdRegions } from '../utils/idRegions';
@@ -88,7 +89,7 @@ export default function AddressForm({ initial, onSubmit, onCancel }: Props) {
   const handleCountry = (name: string) => {
     const c = getCountry(name);
     // Another country: its province, city and postal code are not the ones filled in so far.
-    setDraft((d) => ({ ...d, country: name, phoneCountryCode: c?.dialCode ?? d.phoneCountryCode, ...(name !== d.country ? { state: '', city: '', postalCode: '' } : {}) }));
+    setDraft((d) => ({ ...d, country: name, phoneCountryCode: c?.dialCode ?? d.phoneCountryCode, ...(name !== d.country ? { state: '', city: '', postalCode: '', latitude: undefined, longitude: undefined } : {}) }));
     if (c) setDialIso(c.iso); // most people's phone is from the country they live in; it can still be changed
     setErrors((e) => ({ ...e, country: undefined, phoneCountryCode: undefined, state: undefined, city: undefined, postalCode: undefined }));
   };
@@ -277,6 +278,19 @@ export default function AddressForm({ initial, onSubmit, onCancel }: Props) {
           autoComplete="address-line2"
         />
       </label>
+
+      {/* The pin is for couriers within Indonesia; elsewhere it would not be used. */}
+      {isIndonesia && (
+        <div className="field">
+          <span>{t('address.pin')}</span>
+          <span className="field-hint">{t('address.pinHint')}</span>
+          <LocationPicker
+            value={draft.latitude != null && draft.longitude != null ? { latitude: draft.latitude, longitude: draft.longitude } : null}
+            onChange={(point) => setDraft((d) => ({ ...d, latitude: point?.latitude, longitude: point?.longitude }))}
+            labels={{ map: t('address.pinMap'), useMine: t('address.pinUseMine'), remove: t('address.pinRemove'), denied: t('address.pinDenied'), set: t('address.pinSet'), unset: t('address.pinUnset') }}
+          />
+        </div>
+      )}
 
       <label className="check">
         <input type="checkbox" checked={draft.isDefault} onChange={(e) => update('isDefault', e.target.checked)} />

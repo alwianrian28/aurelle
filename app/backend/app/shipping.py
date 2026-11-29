@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field, StrictInt
 
 from . import tracking_map
 from .auth import Admin, Db, User, now_iso
-from .config import biteship_api_key, biteship_auto_book, biteship_couriers, biteship_origin, biteship_tracking_cache_seconds, biteship_webhook_auth, biteship_webhook_token
+from .config import biteship_api_key, biteship_auto_book, biteship_couriers, biteship_origin, biteship_tracking_cache_seconds, biteship_webhook_auth, biteship_webhook_token, map_origin_point
 from .db import Database, Row
 from .orders import _add_event, _admin_order, _admin_row, _get, _own, _to_order
 from .security import Limiter
@@ -137,12 +137,25 @@ def _cart(db: Database, items: list[tuple[str, int]]) -> list[dict]:
     return _parcel(lines)
 
 
-def _rates(parcel: list[dict], postal_code: str) -> list[dict]:
-    """Parcel services (no trucking or freight) with their insured price, cheapest first."""
-    status, data = _biteship("POST", "/v1/rates/couriers", {
-        "origin_postal_code": _postal(_origin()["postalCode"]), "destination_postal_code": _postal(postal_code),
-        "couriers": biteship_couriers(), "items": parcel, "courier_insurance": _insured(parcel),
-    })
+def _between(point: tuple[float, float] | None) -> dict | None:
+    """Both ends as coordinates, when the customer pinned the address and the store's own point
+    is set (BITESHIP_ORIGIN_LAT/LNG). Instant couriers (Grab) are only priced, and only come
+    to the door, by coordinates."""
+    store = map_origin_point()
+    if not point or not store:
+        return None
+    return {"origin": {"latitude": store[0], "longitude": store[1]}, "destination": {"latitude": point[0], "longitude": point[1]}}
+
+
+def _rates(parcel: list[dict], postal_code: str, point: tuple[float, float] | None = None) -> list[dict]:
+    """Parcel services (no trucking or freight) with their insured price, cheapest first.
+    With a pinned address the couriers are asked by coordinates, which adds the instant ones
+    that reach it; without, by postal code."""
+    ends = _between(point)
+    where = ({"origin_latitude": ends["origin"]["latitude"], "origin_longitude": ends["origin"]["longitude"],
+              "destination_latitude": ends["destination"]["latitude"], "destination_longitude": ends["destination"]["longitude"]}
+             if ends else {"origin_postal_code": _postal(_origin()["postalCode"]), "destination_postal_code": _postal(postal_code)})
+    status, data = _biteship("POST", "/v1/rates/couriers", {**where, "couriers": biteship_couriers(), "items": parcel, "courier_insurance": _insured(parcel)})
     if not _ok(status, data):
         raise _refused(status, data)
     rates = [
@@ -160,12 +173,12 @@ def _rates(parcel: list[dict], postal_code: str) -> list[dict]:
     return sorted(rates, key=lambda r: r["priceIdr"])
 
 
-def quote_rate(db: Database, items: list[tuple[str, int]], country: str, postal_code: str, courier: str, service: str) -> dict:
+def quote_rate(db: Database, items: list[tuple[str, int]], country: str, postal_code: str, courier: str, service: str, point: tuple[float, float] | None = None) -> dict:
     """The courier service a customer picked at checkout, priced by the courier right now, in
     the shape an order keeps as its shipping service. 409 when that service is no longer offered."""
     if country.strip().lower() != "indonesia":
         raise HTTPException(400, "country_not_served")
-    rate = next((r for r in _rates(_cart(db, items), postal_code) if (r["courier"], r["service"]) == (courier, service)), None)
+    rate = next((r for r in _rates(_cart(db, items), postal_code, point) if (r["courier"], r["service"]) == (courier, service)), None)
     if not rate:
         raise HTTPException(409, {"error": "shipping_changed"})
     return {
@@ -253,7 +266,11 @@ def book(db: Database, row: Row, courier: str, service: str, collection: str = "
         raise HTTPException(409, "country_not_served")
     parcel, reference = _order_parcel(order), _next_reference(row)
     street = ", ".join(part for part in (address["line1"], address.get("line2"), address["city"], address["state"]) if part)
+    # The pin, when the order has one: an instant courier drives to it.
+    pinned = (address["latitude"], address["longitude"]) if address.get("latitude") is not None and address.get("longitude") is not None else None
+    ends = _between(pinned)
     status, remote = _biteship("POST", "/v1/orders", {
+        **({"origin_coordinate": ends["origin"], "destination_coordinate": ends["destination"]} if ends else {}),
         "shipper_contact_name": origin["name"], "shipper_contact_phone": origin["phone"], "shipper_organization": "Aurelle",
         "origin_contact_name": origin["name"], "origin_contact_phone": origin["phone"], "origin_address": origin["address"],
         "origin_postal_code": _postal(origin["postalCode"]), "origin_collection_method": collection,
@@ -383,6 +400,9 @@ class RatesIn(BaseModel):
     items: list[RateLine] = Field(min_length=1, max_length=50)
     postalCode: str = Field(min_length=5, max_length=10)
     country: str = Field(default="Indonesia", max_length=80)
+    # The address's map pin, when it has one.
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
 
 
 @router.post("/rates")
@@ -393,7 +413,8 @@ def shipping_rates(body: RatesIn, user: User, db: Db):
     rate_limiter.fail(user["id"])
     if body.country.strip().lower() != "indonesia":
         raise HTTPException(400, "country_not_served")
-    return {"rates": _rates(_cart(db, [(line.variantId, line.qty) for line in body.items]), body.postalCode)}
+    point = (body.latitude, body.longitude) if body.latitude is not None and body.longitude is not None else None
+    return {"rates": _rates(_cart(db, [(line.variantId, line.qty) for line in body.items]), body.postalCode, point)}
 
 
 @orders_router.get("/{order_id}/tracking")
@@ -490,7 +511,8 @@ def order_rates(order_id: str, _: Admin, db: Db):
     address = order["addressSnapshot"]
     if address["country"].strip().lower() != "indonesia":
         raise HTTPException(409, "country_not_served")
-    return {"rates": _rates(_order_parcel(order), address["postalCode"])}
+    pinned = (address["latitude"], address["longitude"]) if address.get("latitude") is not None and address.get("longitude") is not None else None
+    return {"rates": _rates(_order_parcel(order), address["postalCode"], pinned)}
 
 
 @admin.post("/orders/{order_id}/biteship", status_code=201)

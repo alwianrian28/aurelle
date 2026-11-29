@@ -239,6 +239,14 @@ export const ko = {
     verifyBody: '{{email}} 주소로 인증 링크를 보냈습니다. 주문 및 결제 전에 인증이 필요합니다.',
   },
   address: {
+    pin: '정확한 위치를 핀으로 표시 (선택)',
+    pinHint: 'Grab 같은 당일·즉시 배송에 필요합니다. 지도를 눌러 핀을 놓고 끌어서 조정하세요.',
+    pinMap: '배송 위치를 표시하는 지도',
+    pinUseMine: '현재 위치 사용',
+    pinRemove: '핀 삭제',
+    pinDenied: '위치를 확인할 수 없습니다. 지도를 눌러 핀을 놓아 주세요.',
+    pinSet: '위치가 표시되었습니다',
+    pinUnset: '아직 핀이 없습니다',
     title: '주소록',
     add: '주소 추가',
     edit: '주소 수정',
@@ -416,6 +424,7 @@ export const ko = {
     },
   },
   checkout: {
+    pinHint: '당일 또는 즉시 배송을 원하시나요? 이 주소에 지도 핀을 추가하세요.',
     backToBag: '쇼핑백으로 돌아가기',
     secure: '안전 결제',
     contact: '연락처',

@@ -242,6 +242,14 @@ export const en = {
     verifyBody: 'We sent a verification link to {{email}}. Verification is required before checkout and payment.',
   },
   address: {
+    pin: 'Pin your exact location (optional)',
+    pinHint: 'Needed for same-day and instant couriers such as Grab. Tap the map to drop the pin, then drag it to adjust.',
+    pinMap: 'Map for marking the delivery spot',
+    pinUseMine: 'Use my current location',
+    pinRemove: 'Remove pin',
+    pinDenied: 'We could not read your location. Tap the map to place the pin instead.',
+    pinSet: 'Location pinned',
+    pinUnset: 'No pin yet',
     title: 'Address Book',
     add: 'Add Address',
     edit: 'Edit Address',
@@ -419,6 +427,7 @@ export const en = {
     },
   },
   checkout: {
+    pinHint: 'Want same-day or instant delivery? Add a map pin to this address.',
     backToBag: 'Back to bag',
     secure: 'Secure checkout',
     contact: 'Contact',

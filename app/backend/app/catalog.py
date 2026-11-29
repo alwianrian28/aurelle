@@ -586,6 +586,21 @@ def delete_variant(variant_id: str, user: Admin, db: Db):
     return _admin_products(db)
 
 
+@admin.delete("/products/{product_id}")
+def delete_product(product_id: str, user: Admin, db: Db):
+    """Remove a product with its variants and its place in collections. Only a product nobody
+    has ordered can go: orders keep pointing at the variants they bought, so one that has sold
+    is hidden from the store instead (PATCH active=false)."""
+    row = db.execute("SELECT data FROM products WHERE id = ? FOR UPDATE", (product_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "not_found")
+    if db.execute("SELECT 1 FROM order_items i JOIN variants v ON v.id = i.variant_id WHERE v.product_id = ? LIMIT 1", (product_id,)).fetchone():
+        raise HTTPException(409, "product_in_orders")
+    db.execute("DELETE FROM products WHERE id = ?", (product_id,))  # variants and collection links cascade
+    _audit(db, user, "product", product_id, "deleted", json.loads(row["data"])["name"]["en"], "")
+    return _admin_products(db)
+
+
 @admin.post("/collections", status_code=201)
 def create_collection(body: CollectionIn, user: Admin, db: Db):
     name = {"id": (body.nameId or body.nameEn).strip(), "en": body.nameEn.strip()}

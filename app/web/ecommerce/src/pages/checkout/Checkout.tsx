@@ -61,17 +61,18 @@ export default function Checkout() {
   // Jika alamat terpilih dihapus, otomatis kembali ke default (diturunkan saat render).
   const address = addresses.find((a) => a.id === addressId) ?? defaultAddr;
 
-  // Live courier rates for this cart and postal code. `rates: null` = not available, use the store's list.
+  const pin = address?.latitude != null && address.longitude != null ? { latitude: address.latitude, longitude: address.longitude } : undefined;
+  // Live courier rates for this cart, postal code and map pin. `rates: null` = not available, use the store's list.
   const liveKey = isAddressComplete(address) && canQuoteLive(address?.country, address?.postalCode)
-    ? `${address!.postalCode!.trim()}|${items.map((i) => `${i.variantId}:${i.qty}`).join(',')}` : '';
+    ? `${address!.postalCode!.trim()}|${items.map((i) => `${i.variantId}:${i.qty}`).join(',')}|${pin ? `${pin.latitude},${pin.longitude}` : ''}` : '';
   const [live, setLive] = useState<{ key: string; rates: CourierRate[] | null } | null>(null);
   const [ratesAsked, setRatesAsked] = useState(0);
   useEffect(() => {
     if (!liveKey) return;
     let cancelled = false;
-    void loadCourierRates(items, liveKey.split('|')[0]).then((rates) => { if (!cancelled) setLive({ key: `${liveKey}#${ratesAsked}`, rates }); });
+    void loadCourierRates(items, liveKey.split('|')[0], pin).then((rates) => { if (!cancelled) setLive({ key: `${liveKey}#${ratesAsked}`, rates }); });
     return () => { cancelled = true; };
-    // `items` is covered by liveKey, which lists every variant and quantity.
+    // `items` and `pin` are covered by liveKey, which lists every variant, quantity and the pin.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveKey, ratesAsked]);
   const ratesLoading = !!liveKey && live?.key !== `${liveKey}#${ratesAsked}`;
@@ -242,6 +243,7 @@ export default function Checkout() {
                 ))}
               </fieldset>
             )}
+            {liveRates && !pin && <p className="co-note" id="checkout-pin-hint">{t('checkout.pinHint')} <NavLink to={path('/account/addresses')}>{t('checkout.manageAddresses')}</NavLink></p>}
             <p className="co-note">{t('checkout.deliveryNote')}</p>
           </section>
         )}

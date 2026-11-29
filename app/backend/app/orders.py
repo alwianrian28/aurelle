@@ -61,6 +61,12 @@ class AddressIn(BaseModel):
     postalCode: str = Field(default="", max_length=20)
     line1: str = Field(min_length=3, max_length=200)
     line2: str | None = Field(default=None, max_length=200)
+    # The pin the customer dropped on the map. Optional; instant couriers need it.
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+
+    def point(self) -> tuple[float, float] | None:
+        return (self.latitude, self.longitude) if self.latitude is not None and self.longitude is not None else None
 
 
 class RateIn(BaseModel):
@@ -245,7 +251,7 @@ def create_order(body: OrderIn, user: User, db: Db, response: Response):
     if body.shippingRate and not _get(db, body.id):
         from .shipping import quote_rate  # late import: shipping builds on this module
 
-        live_service = quote_rate(db, [(i.variantId, i.qty) for i in body.items], body.address.country, body.address.postalCode, body.shippingRate.courier, body.shippingRate.service)
+        live_service = quote_rate(db, [(i.variantId, i.qty) for i in body.items], body.address.country, body.address.postalCode, body.shippingRate.courier, body.shippingRate.service, body.address.point())
         if live_service["costIdr"] != body.shippingRate.expectedPriceIdr:
             raise HTTPException(409, {"error": "shipping_changed", "priceIdr": live_service["costIdr"]})
 

@@ -239,6 +239,14 @@ export const zh = {
     verifyBody: '我们已向 {{email}} 发送验证链接。结算与付款前须先完成验证。',
   },
   address: {
+    pin: '在地图上标记准确位置（可选）',
+    pinHint: 'Grab 等当日达和即时配送需要此信息。点击地图放置图钉，再拖动调整。',
+    pinMap: '用于标记收货位置的地图',
+    pinUseMine: '使用我的当前位置',
+    pinRemove: '移除图钉',
+    pinDenied: '无法获取您的位置，请点击地图放置图钉。',
+    pinSet: '已标记位置',
+    pinUnset: '尚未标记',
     title: '地址簿',
     add: '添加地址',
     edit: '编辑地址',
@@ -416,6 +424,7 @@ export const zh = {
     },
   },
   checkout: {
+    pinHint: '想要当日达或即时配送？请为此地址添加地图图钉。',
     backToBag: '返回购物袋',
     secure: '安全结算',
     contact: '联系方式',

@@ -47,6 +47,14 @@ export default function Products({ products, loaded, setCatalog, route, go }: {
     setPicked([]);
   };
 
+  /** Deletes one product after a confirmation. One that has been ordered cannot go: it is hidden instead. */
+  const remove = async (p: AdminProduct) => {
+    if (!window.confirm(`Delete “${p.name.en}” and its ${plural(p.variants.length, 'variant')}? This cannot be undone.`)) return;
+    const res = await api<Catalog>(`/admin/products/${p.id}`, { method: 'DELETE' });
+    if (res.ok) { setCatalog(res.data); setPicked((ids) => ids.filter((id) => id !== p.id)); setNotice({ tone: 'ok', text: `${p.name.en} was deleted.` }); }
+    else setNotice({ tone: 'error', text: res.error === 'product_in_orders' ? `${p.name.en} has been ordered, so it cannot be deleted. Hide it from the store instead.` : `Could not delete ${p.name.en}. Try again.` });
+  };
+
   const q = query.trim().toLowerCase();
   const base = products.filter((p) => (
     (!q || p.name.en.toLowerCase().includes(q) || p.name.id.toLowerCase().includes(q) || p.variants.some((v) => v.sku.toLowerCase().includes(q)))
@@ -108,7 +116,7 @@ export default function Products({ products, loaded, setCatalog, route, go }: {
             <thead>
               <tr>
                 <th className="check"><input type="checkbox" aria-label="Select all products on this page" checked={allPicked} onChange={(e) => setPicked(e.target.checked ? [...new Set([...picked, ...rows.map((p) => p.id)])] : picked.filter((id) => !rows.some((p) => p.id === id)))} /></th>
-                <th>Product</th><th>Variants</th><th>Price</th><th>Available</th><th>Status</th><th>Visible</th><th><span className="sr">Edit</span></th>
+                <th>Product</th><th>Variants</th><th>Price</th><th>Available</th><th>Status</th><th>Visible</th><th><span className="sr">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -124,7 +132,12 @@ export default function Products({ products, loaded, setCatalog, route, go }: {
                     <td>{available(p)}</td>
                     <td><Pill tone={stock.tone}>{stock.label}</Pill></td>
                     <td><Toggle id={`active-${p.id}`} checked={p.active} label={`${p.name.en} visible in store`} onChange={(next) => void setActive([p.id], next)} /></td>
-                    <td className="end"><button type="button" className="link" id={`edit-${p.id}`} onClick={() => go({ view: 'products', id: p.id })}>Edit</button></td>
+                    <td className="end">
+                      <span className="row-actions">
+                        <button type="button" className="icon-btn" id={`edit-${p.id}`} aria-label={`Edit ${p.name.en}`} title="Edit" onClick={() => go({ view: 'products', id: p.id })}><Icon name="edit" /></button>
+                        <button type="button" className="icon-btn icon-btn--danger" id={`delete-${p.id}`} aria-label={`Delete ${p.name.en}`} title="Delete" onClick={() => void remove(p)}><Icon name="trash" /></button>
+                      </span>
+                    </td>
                   </tr>
                 );
               })}

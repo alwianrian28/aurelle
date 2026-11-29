@@ -1319,3 +1319,60 @@ def test_newsletter_signup_is_kept_once_and_listed_for_staff(api, monkeypatch):
     assert api.get("/api/admin/newsletter").status_code == 401
     listed = make_admin(api).get("/api/admin/newsletter").json()["subscribers"]
     assert [(s["email"], s["locale"], s["consentVersion"], s["unsubscribedAt"]) for s in listed] == [("reader@example.com", "ja", "v1", None)]
+
+
+def test_a_pinned_address_is_priced_and_booked_by_coordinates(api, monkeypatch):
+    fake = biteship(monkeypatch)
+    register(api)
+    rates = {"items": [{"variantId": RING, "qty": 1}], "postalCode": "40115", "latitude": -6.1754, "longitude": 106.8272}
+    # No point for the store yet: the pin alone is not enough, so the postal codes are used.
+    api.post("/api/shipping/rates", json=rates)
+    assert "destination_postal_code" in fake.calls[-1][2] and "destination_latitude" not in fake.calls[-1][2]
+    monkeypatch.setenv("BITESHIP_ORIGIN_LAT", "-6.30")
+    monkeypatch.setenv("BITESHIP_ORIGIN_LNG", "106.87")
+    assert api.post("/api/shipping/rates", json=rates).status_code == 200
+    sent = fake.calls[-1][2]
+    assert (sent["origin_latitude"], sent["origin_longitude"], sent["destination_latitude"], sent["destination_longitude"]) == (-6.30, 106.87, -6.1754, 106.8272)
+    assert "destination_postal_code" not in sent and "origin_postal_code" not in sent
+    # Half a pin is no pin, and a point off the map is refused.
+    api.post("/api/shipping/rates", json={**rates, "longitude": None})
+    assert "destination_postal_code" in fake.calls[-1][2]
+    assert api.post("/api/shipping/rates", json={**rates, "latitude": 120}).status_code == 400
+
+    body = {k: v for k, v in order_body().items() if k != "shippingServiceId"}
+    body["address"] = {**body["address"], "latitude": -6.1754, "longitude": 106.8272}
+    placed = api.post("/api/orders", json={**body, "shippingRate": JNE_REG})
+    assert placed.status_code == 201
+    assert fake.calls[-1][2]["destination_latitude"] == -6.1754  # the rate was re-priced the same way
+    snapshot = placed.json()["order"]["addressSnapshot"]
+    assert (snapshot["latitude"], snapshot["longitude"]) == (-6.1754, 106.8272)
+
+    # Paid: the booking carries both points, so an instant courier can drive to the pin.
+    order = placed.json()["order"]
+    midtrans(monkeypatch)
+    api.post(f"/api/payments/{order['id']}/snap")
+    TestClient(api.app).post("/api/payments/midtrans/notification", json=notification(f"{order['number']}-1", "settlement", f"{order['costs']['total']}.00"))
+    booking = next(c[2] for c in fake.calls if c[:2] == ("POST", "/v1/orders"))
+    assert booking["origin_coordinate"] == {"latitude": -6.30, "longitude": 106.87}
+    assert booking["destination_coordinate"] == {"latitude": -6.1754, "longitude": 106.8272} and booking["destination_postal_code"] == 12345
+
+
+def test_admin_deletes_a_product_nobody_ordered(api):
+    register(api)
+    assert api.delete("/api/admin/products/cincin-oval").status_code == 401  # a shop session opens no staff endpoint
+    admin = make_admin(api)
+    api.post("/api/orders", json=order_body())  # the oval ring now has an order
+    assert admin.delete("/api/admin/products/cincin-oval").json() == {"error": "product_in_orders"}
+    assert admin.delete("/api/admin/products/nope").status_code == 404
+    gone = admin.delete("/api/admin/products/cincin-susun")
+    assert gone.status_code == 200 and all(p["id"] != "cincin-susun" for p in gone.json()["products"])
+    shop = api.get("/api/catalog").json()["products"]
+    assert all(p["id"] != "cincin-susun" for p in shop) and any(p["id"] == "cincin-oval" for p in shop)
+
+    from app.db import connect
+
+    db = connect()
+    left = db.execute("SELECT COUNT(*) FROM variants WHERE product_id = 'cincin-susun'").fetchone()[0]
+    logged = db.execute("SELECT entity, field, old_value FROM catalog_audit WHERE entity_id = 'cincin-susun'").fetchone()
+    db.close()
+    assert left == 0 and (logged["entity"], logged["field"]) == ("product", "deleted")

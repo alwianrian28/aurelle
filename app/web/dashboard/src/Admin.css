@@ -93,6 +93,11 @@
 
 .link { padding: 0; border: 0; background: none; font-weight: 600; font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .link--arrow { display: inline-flex; align-items: center; gap: 6px; }
+/* Icon-only row actions: the name is in aria-label and the tooltip. */
+.row-actions { display: inline-flex; gap: 4px; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--soft); cursor: pointer; }
+.icon-btn:hover { border-color: var(--line); background: var(--bg); color: var(--ink); }
+.admin .icon-btn--danger:hover { border-color: #f0cfca; background: #fbf1ef; color: var(--red); }
 .admin .link--danger { color: var(--red); }
 .link--plain, .link--soft { font-weight: 500; text-decoration: none; }
 .admin .link--plain, .admin .link--soft { color: var(--soft); }

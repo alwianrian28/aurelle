@@ -22,13 +22,14 @@ export function canQuoteLive(country: string | undefined, postalCode: string | u
 }
 
 /**
- * Courier rates for a cart sent to a postal code, cheapest first. `null` when live rates
+ * Courier rates for a cart sent to a postal code, cheapest first. With the address's map pin
+ * the couriers are asked by coordinates, which adds the instant ones (Grab) that reach it. `null` when live rates
  * cannot be had (not set up, the courier service is down, offline): checkout then offers the
  * store's own shipping services instead.
  */
-export async function loadCourierRates(items: CartItem[], postalCode: string): Promise<CourierRate[] | null> {
+export async function loadCourierRates(items: CartItem[], postalCode: string, pin?: { latitude: number; longitude: number }): Promise<CourierRate[] | null> {
   const res = await api<{ rates: CourierRate[] }>('/shipping/rates', {
-    body: { items: items.map((i) => ({ variantId: i.variantId, qty: i.qty })), postalCode: postalCode.trim(), country: 'Indonesia' },
+    body: { items: items.map((i) => ({ variantId: i.variantId, qty: i.qty })), postalCode: postalCode.trim(), country: 'Indonesia', ...(pin ?? {}) },
   });
   return res.ok && res.data.rates.length > 0 ? res.data.rates : null;
 }
