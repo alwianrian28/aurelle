@@ -16,9 +16,11 @@ export const BRAND_CONTACT = {
   ],
   /** Time zone and usual reply time; null shows the pending marker until the owner confirms them. */
   hoursNote: null as { id: string; en: string } | null,
-  /** Social profile URLs; null hides the link (icon stays, not clickable). */
-  instagramUrl: null as string | null,
-  tiktokUrl: null as string | null,
+  /** Social profiles (share-tracking parameters removed); null hides the link (icon stays, not clickable). */
+  instagramUrl: 'https://www.instagram.com/byaurelle.acc' as string | null,
+  tiktokUrl: 'https://www.tiktok.com/@byaurelle.acc' as string | null,
+  /** Handle shown next to the icons. */
+  socialHandle: '@byaurelle.acc',
   /** Warranty length shown in the trust bar. */
   warrantyPeriod: { id: '2 tahun', en: '2-year' } as { id: string; en: string } | null,
   isPlaceholder: false as boolean,

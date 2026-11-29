@@ -166,6 +166,15 @@ export default function Contact() {
                     <p className="contact-details__note">{BRAND_CONTACT.hoursNote ? text(BRAND_CONTACT.hoursNote) : BRAND_PENDING.hoursNote}</p>
                   </div>
                 </li>
+                {([['instagram', 'Instagram', BRAND_CONTACT.instagramUrl], ['tiktok', 'TikTok', BRAND_CONTACT.tiktokUrl]] as const).map(([id, label, href]) => href && (
+                  <li key={id}>
+                    <Icon name={id} size={20} />
+                    <div>
+                      <p>{label}</p>
+                      <a id={`contact-detail-${id}`} href={href} target="_blank" rel="noopener noreferrer">{BRAND_CONTACT.socialHandle}</a>
+                    </div>
+                  </li>
+                ))}
               </ul>
             </section>
 
