@@ -32,7 +32,7 @@ export default function App() {
     else setError(
       res.status === 0 ? 'Could not reach the server.'
       : res.status === 429 ? 'Too many attempts. Try again in a moment.'
-      : res.status === 401 ? 'Incorrect email or password.'
+      : res.status === 401 ? 'Incorrect email, username or password.'
       : `The server could not sign you in right now (error ${res.status}). Try again in a moment.`,
     );
   };
@@ -45,7 +45,7 @@ export default function App() {
       <form onSubmit={(e) => void login(e)}>
         <h1>AURELLE<small>Staff dashboard</small></h1>
         {user && <p role="alert">The account {user.email} does not have admin access. <button type="button" id="login-switch" style={{ height: 'auto', padding: 0, border: 0, background: 'none', color: '#151922', textDecoration: 'underline' }} onClick={() => void logout()}>Switch account</button></p>}
-        <label>Email<input id="login-email" type="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} autoComplete="username" required /></label>
+        <label>Email or username<input id="login-email" type="text" autoCapitalize="none" value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} autoComplete="username" required /></label>
         <label>Password
           <span className="login__pw">
             <input id="login-password" type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }} autoComplete="current-password" required />

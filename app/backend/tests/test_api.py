@@ -622,6 +622,19 @@ def test_shop_and_dashboard_sessions_are_separate(api):
     assert browser.get("/api/admin/auth/me").json()["user"]["email"] == "boss@example.com"
     assert browser.get("/api/admin/orders").status_code == 200
 
+    # Staff may sign in with their username; a customer's username opens nothing.
+    from app.db import connect
+
+    db = connect()
+    db.execute("UPDATE users SET username = 'Boss' WHERE email = 'boss@example.com'")
+    db.execute("UPDATE users SET username = 'Buyer' WHERE email = 'buyer@example.com'")
+    db.commit()
+    db.close()
+    by_name = TestClient(api.app)
+    assert by_name.post("/api/admin/auth/login", json={"email": "boss", "password": "admin-password-1"}).status_code == 200
+    assert by_name.get("/api/admin/auth/me").json()["user"]["email"] == "boss@example.com"
+    assert TestClient(api.app).post("/api/admin/auth/login", json={"email": "buyer", "password": "password123"}).status_code == 401
+
     # Signing out of one leaves the other signed in.
     browser.post("/api/auth/logout")
     assert browser.get("/api/auth/me").json() == {"user": None}
@@ -638,8 +651,6 @@ def test_shop_and_dashboard_sessions_are_separate(api):
     assert shop_only.get("/api/admin/orders").status_code == 401
 
     # Losing the role ends dashboard access immediately.
-    from app.db import connect
-
     db = connect()
     db.execute("UPDATE users SET role = 'customer' WHERE email = ?", ("boss@example.com",))
     db.commit()

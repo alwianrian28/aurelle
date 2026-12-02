@@ -290,14 +290,20 @@ def google_login(body: GoogleIn, db: Db, response: Response):
 
 @admin_router.post("/login")
 def admin_login(body: LoginIn, db: Db, request: Request, response: Response):
-    """Dashboard sign-in. Only accounts with the admin role get a session; everyone else gets
-    the same answer as a wrong password."""
+    """Dashboard sign-in, by email or username (both arrive in `email`). Only accounts with the
+    admin role get a session; everyone else gets the same answer as a wrong password."""
     email = body.email.strip().lower()
     key = f"admin|{request.client.host if request.client else '?'}|{email}"
     locked = login_limiter.locked_for(key)
     if locked:
         raise HTTPException(429, {"error": "throttled", "retryAfterMs": int(locked * 1000)})
-    user = db.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    if "@" in email:
+        user = db.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    else:
+        # Staff may type their username instead. Usernames are not unique, so one that
+        # several admins share signs nobody in.
+        matches = db.execute("SELECT * FROM users WHERE role = 'admin' AND lower(username) = ?", (email,)).fetchall()
+        user = matches[0] if len(matches) == 1 else None
     if not user or not verify_password(body.password, user["password_hash"]) or user["role"] != "admin":
         login_limiter.fail(key)
         raise HTTPException(401, {"error": "invalid_credentials", "retryAfterMs": int(login_limiter.locked_for(key) * 1000)})
