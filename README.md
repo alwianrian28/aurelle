@@ -7,3 +7,4 @@ Tugas E-Commerce Kelompok 1
 5. Wisnu Tri Pamungkas - 202343500571
 6. Yogi Saputra - 202343500771
 7. Sulaiman - 202143502290
+8. Adrian Ardiansyah - 202343500689
